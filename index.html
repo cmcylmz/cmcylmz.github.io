@@ -4,25 +4,23 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>TechMarket for Pi</title>
+    <script src="https://sdk.minepi.com/pi-sdk.js"></script>
     <style>
         :root {
-            --pi-purple: #e2b007; /* Pi altın sarısı vurgu */
-            --pi-bg: #1a1525; /* Pi Browser koyu mor arka plan teması */
+            --pi-purple: #e2b007;
+            --pi-bg: #1a1525;
             --pi-card: #251f38;
             --text-color: #ffffff;
         }
-
         body {
             font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
             background-color: var(--pi-bg);
             color: var(--text-color);
-            margin: 0;
-            padding: 0;
+            margin: 0; padding: 0;
             display: flex;
             flex-direction: column;
             align-items: center;
         }
-
         header {
             width: 100%;
             background-color: var(--pi-card);
@@ -31,86 +29,45 @@
             box-shadow: 0 4px 10px rgba(0,0,0,0.3);
             border-bottom: 2px solid var(--pi-purple);
         }
-
-        header h1 {
-            margin: 0;
-            font-size: 22px;
-            color: var(--pi-purple);
-        }
-
-        .container {
-            width: 90%;
-            max-width: 500px;
-            margin-top: 20px;
-        }
-
+        header h1 { margin: 0; font-size: 22px; color: var(--pi-purple); }
+        .container { width: 90%; max-width: 500px; margin-top: 20px; }
         .search-bar {
-            width: 100%;
-            padding: 12px;
-            border-radius: 8px;
-            border: none;
-            background-color: var(--pi-card);
-            color: white;
-            margin-bottom: 20px;
-            box-sizing: border-box;
+            width: 100%; padding: 12px; border-radius: 8px;
+            border: none; background-color: var(--pi-card);
+            color: white; margin-bottom: 20px; box-sizing: border-box;
         }
-
         .section-title {
-            font-size: 18px;
-            margin-bottom: 10px;
-            border-left: 4px solid var(--pi-purple);
-            padding-left: 8px;
+            font-size: 18px; margin-bottom: 10px;
+            border-left: 4px solid var(--pi-purple); padding-left: 8px;
         }
-
-        .grid {
-            display: grid;
-            grid-template-columns: 1fr 1fr;
-            gap: 15px;
-            margin-bottom: 25px;
-        }
-
+        .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; margin-bottom: 25px; }
         .card {
-            background-color: var(--pi-card);
-            border-radius: 10px;
-            padding: 15px;
-            text-align: center;
-            cursor: pointer;
-            transition: transform 0.2s;
-            box-shadow: 0 2px 5px rgba(0,0,0,0.2);
+            background-color: var(--pi-card); border-radius: 10px;
+            padding: 15px; text-align: center; cursor: pointer;
+            transition: transform 0.2s; box-shadow: 0 2px 5px rgba(0,0,0,0.2);
         }
-
-        .card:active {
-            transform: scale(0.95);
-        }
-
-        .card icon {
-            font-size: 30px;
-            display: block;
-            margin-bottom: 10px;
-        }
-
+        .card:active { transform: scale(0.95); }
         .pi-btn {
-            background-color: var(--pi-purple);
-            color: #000;
-            font-weight: bold;
-            border: none;
-            padding: 12px 20px;
-            border-radius: 8px;
-            width: 100%;
-            cursor: pointer;
-            font-size: 16px;
+            background-color: var(--pi-purple); color: #000;
+            font-weight: bold; border: none; padding: 12px 20px;
+            border-radius: 8px; width: 100%; cursor: pointer;
+            font-size: 16px; margin-bottom: 12px;
         }
+        .pi-btn:disabled { opacity: 0.6; cursor: not-allowed; }
+        #status {
+            margin-top: 15px; padding: 10px; border-radius: 8px;
+            background-color: var(--pi-card); font-size: 14px;
+            min-height: 40px; text-align: center; color: #aaa;
+        }
+        #status.success { color: #4caf50; }
+        #status.error { color: #f44336; }
+        #status.info { color: var(--pi-purple); }
     </style>
 </head>
 <body>
-
-    <header>
-        <h1>TechMarket for Pi</h1>
-    </header>
-
+    <header><h1>TechMarket for Pi</h1></header>
     <div class="container">
         <input type="text" class="search-bar" placeholder="Hırdavat, yedek parça veya usta ara...">
-
         <div class="section-title">Hizmet Alanları</div>
         <div class="grid">
             <div class="card" onclick="alert('Pazar yeri yakında açılıyor!')">
@@ -124,14 +81,34 @@
                 <p style="font-size:12px; color:#aaa;">Arıza & Tamir Kılavuzu</p>
             </div>
         </div>
-
         <div class="section-title">Pi Ekosistemi</div>
-        <button class="pi-btn" onclick="connectPiCuzdan()">Pi Cüzdanını Bağla (SDK Test)</button>
+        <button class="pi-btn" id="authBtn" onclick="authenticateUser()">Pi Cüzdanını Bağla</button>
+        <button class="pi-btn" id="payBtn" onclick="makePayment()" disabled>Test Ödemesi Yap (0.001 Pi)</button>
+        <div id="status">Pi SDK yükleniyor...</div>
     </div>
-
     <script>
-        function connectPiCuzdan() {
-            alert("Pi SDK bağlantısı başlatılıyor... Kimlik doğrulama simüle edildi.");
+        const statusEl = document.getElementById('status');
+        const payBtn = document.getElementById('payBtn');
+        function setStatus(msg, type='') { statusEl.textContent=msg; statusEl.className=type; }
+        window.onload = function() {
+            try { Pi.init({ version:"2.0", sandbox:true }); setStatus('Pi SDK hazır. Cüzdanınızı bağlayın.','info'); }
+            catch(e) { setStatus('Pi Browser dışında açıldı. Pi Browser kullanın.','error'); }
+        };
+        function authenticateUser() {
+            setStatus('Kimlik doğrulanıyor...','info');
+            Pi.authenticate(['payments','username'], onIncompletePaymentFound)
+                .then(function(auth) { setStatus('Hoş geldin, '+auth.user.username+'! Şimdi ödeme yapabilirsin.','success'); payBtn.disabled=false; })
+                .catch(function(err) { setStatus('Hata: '+err.message,'error'); });
+        }
+        function onIncompletePaymentFound(payment) { setStatus('Tamamlanmamış ödeme bulundu...','info'); }
+        function makePayment() {
+            setStatus('Ödeme başlatılıyor...','info'); payBtn.disabled=true;
+            Pi.createPayment({ amount:0.001, memo:"TechMarket Test Ödemesi", metadata:{test:true} }, {
+                onReadyForServerApproval: function(paymentId) { setStatus('Onay bekleniyor... ID: '+paymentId,'info'); },
+                onReadyForServerCompletion: function(paymentId, txid) { setStatus('Ödeme tamamlandı! TX: '+txid,'success'); payBtn.disabled=false; },
+                onCancel: function() { setStatus('Ödeme iptal edildi.','error'); payBtn.disabled=false; },
+                onError: function(error) { setStatus('Hata: '+error.message,'error'); payBtn.disabled=false; }
+            });
         }
     </script>
 </body>
