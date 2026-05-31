@@ -104,8 +104,25 @@
         function makePayment() {
             setStatus('Ödeme başlatılıyor...','info'); payBtn.disabled=true;
             Pi.createPayment({ amount:0.001, memo:"TechMarket Test Ödemesi", metadata:{test:true} }, {
-                onReadyForServerApproval: function(paymentId) { setStatus('Onay bekleniyor... ID: '+paymentId,'info'); },
-                onReadyForServerCompletion: function(paymentId, txid) { setStatus('Ödeme tamamlandı! TX: '+txid,'success'); payBtn.disabled=false; },
+onReadyForServerApproval: function(paymentId) {
+    setStatus('Onay bekleniyor...','info');
+    fetch('https://techmarket-backend-production.up.railway.app/approve', {
+        method:'POST',
+        headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({paymentId})
+    });
+},
+onReadyForServerCompletion: function(paymentId, txid) {
+    setStatus('Tamamlanıyor...','info');
+    fetch('https://techmarket-backend-production.up.railway.app/complete', {
+        method:'POST',
+        headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({paymentId, txid})
+    }).then(()=>{
+        setStatus('Ödeme tamamlandı! TX: '+txid,'success');
+        payBtn.disabled=false;
+    });
+},
                 onCancel: function() { setStatus('Ödeme iptal edildi.','error'); payBtn.disabled=false; },
                 onError: function(error) { setStatus('Hata: '+error.message,'error'); payBtn.disabled=false; }
             });
